@@ -1,0 +1,7 @@
+Low entropy and old split lift PASS
+Fixed-weight iid, transfer, two-table and causal obstructions PASS
+Integer certificate PASS | bands 64 | vertex pairs 3412087
+Labelled n=4 4943 PASS | two-stage atoms 12622300
+Nonclosed adversaries 31 PASS | two-stage atoms 15226
+Product, label replay and full-word checks PASS
+Exact proof PASS | C_6 >= 3556098190011/8890000000000  > 0.4000110449

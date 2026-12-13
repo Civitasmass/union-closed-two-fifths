@@ -1,0 +1,5 @@
+[PASS] 55-digit directed-log audit (317 pairs)
+[PASS] 55-digit eq. (13) upper-bound audit (4360 pairs, min_rel_margin=+0.000e+3)
+[PASS] Independent eq. (12) price check (125830 node pairs, min_rel_slack=+3.580e-08)
+[PASS] All 7 negative controls rejected as required
+ALL INDEPENDENT CONTROLS PASS

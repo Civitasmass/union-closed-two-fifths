@@ -1,0 +1,21 @@
+name: Verify C6 > 2/5 certificate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check SHA-256 checksums
+        run: sha256sum -c SHA256SUMS
+      - name: Run independent controls
+        run: python3 -B tests/test_controls.py
+      - name: Run full exact verifier
+        run: python3 -B verify.py
