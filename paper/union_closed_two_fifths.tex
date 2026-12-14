@@ -1,0 +1,505 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\DKL}{D_{\mathrm{KL}}}
+\newcommand{\Dbin}{D_{\mathrm{bin}}}
+\newcommand{\calF}{\mathcal{F}}
+\newcommand{\calG}{\mathcal{G}}
+\newcommand{\ind}{\mathbf{1}}
+
+\title{\textbf{A Lower Bound Exceeding $2/5$ for\\ Frankl's Union-Closed Sets Conjecture\\ via Two-Stage Posterior Resampling}}
+
+\author{Jing Qian\thanks{\raggedright Code, exact integer certificates, and Lean~4 formalizations: \url{https://github.com/Civitasmass/union-closed-two-fifths} (commit \texttt{9f88d08}) and \url{https://github.com/Civitasmass/union-closed-39-100} (commit \texttt{7e18df46}).}\\ \normalsize Independent Researcher}
+
+\date{December 14, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We prove that every finite union-closed family $\calF$ of finite sets containing at least one nonempty set has an element belonging to at least
+\[
+C_* = \frac{3556098190011}{8890000000000} > 0.4000110449 > \frac{2}{5}
+\]
+of the sets in $\calF$, breaking the $2/5$ threshold for Frankl's union-closed sets conjecture. The proof establishes a global two-stage posterior resampling word-entropy inequality
+\[
+(1-\alpha)H(U) + \alpha H(V) + b H(Z) \ge (1 + b + \delta) H(X)
+\]
+for exact parameters $s = 0.599989$, $b = 0.778$, $\alpha = 0.036$, and $\delta = 2\times 10^{-7}$, where $Z = X \cup Y$ for independent words $X,Y$ with coordinate omission probabilities at least $s$, $U$ is a first cross-union formed from two conditionally independent pairs given $Z$, and $V$ is a second cross-union obtained by resampling the selected correlated pair conditional on $U$. The sitewise reduction combines four main ingredients: per-site history-transfer lifting between stages without assuming conditional independence of histories, a second-stage dual with generic and special reference vectors, two conditional-square positive semidefinite features with two-exponent $\ell^{B/\beta}$ vertex mixing, and an exact factor-$1/2$ conditional-tail Kullback--Leibler contraction yielding dyadic concave endpoint certification. The finite 64-band integer certificate ($3{,}412{,}087$ vertex pairs) is verified both by a standalone exact-arithmetic Python verifier and by a complete Lean~4.36.0 formalization (with all mathematical proofs inside Lean's kernel and \texttt{native\_decide} strictly isolated to the 64 pure-integer band checks). We also record a companion strictly pure-kernel (zero \texttt{native\_decide}) Lean~4.36.0 formalization of $C_6 \ge 39/100$, together with certified method-specific obstructions showing that our bound lies within $1.26\times 10^{-6}$ of the averaged history-transfer ceiling for these weights.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+Frankl's union-closed sets conjecture (1979) asserts that for every finite family $\calF$ of finite sets that is closed under pairwise unions and contains at least one nonempty set, there exists an element $x$ belonging to at least half of the sets in $\calF$. Let $C_6$ denote the largest universal constant $c$ such that every such family contains an element of frequency at least $c$ (in the notation of Terence Tao's \texttt{teorth/optimizationproblems} catalog, constant \texttt{6a}).
+
+In November 2022, Gilmer~\cite{Gilmer2022} broke the longstanding sub-constant barrier by introducing an information-theoretic coupling argument yielding $C_6 \ge 0.01$. Shortly thereafter, Alweiss, Huang, and Sellke~\cite{AHS2022}, Chase and Lovett~\cite{ChaseLovett2022}, Sawin~\cite{Sawin2022}, and Pebody~\cite{Pebody2022} sharpened Gilmer's i.i.d.\ entropy inequality to the exact i.i.d.\ optimum $(3-\sqrt{5})/2 \approx 0.381966$. Subsequent dependent-coupling refinements pushed the bound past $(3-\sqrt{5})/2$: Yu~\cite{Yu2022} and Cambie~\cite{Cambie2022} reached $0.38234$, Liu~\cite{Liu2023} reached $0.38271$ via conditionally i.i.d.\ couplings, Jiang~\cite{Jiang2026} reached $0.38288525$, Costa and Sadhu~\cite{CostaSadhu2026} reached $0.3828852549667978$, and Yang and Zhang~\cite{YangZhang2026} reached $0.38880$ using random restrictions and coupled multi-pair resampling. Table~\ref{tab:history} summarizes this progression.
+
+\begin{table}[t]
+\centering
+\caption{Selected unconditional lower bounds on the universal constant $C_6$ in Frankl's union-closed sets conjecture.}
+\label{tab:history}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lower bound & Authors / Reference & Method / Verification \\
+\midrule
+$0.01$ & Gilmer (2022)~\cite{Gilmer2022} & Independent union entropy inequality \\
+$\frac{3-\sqrt{5}}{2} \approx 0.381966$ & AHS~\cite{AHS2022}, CL~\cite{ChaseLovett2022}, Sawin~\cite{Sawin2022}, Pebody~\cite{Pebody2022} & Sharp single-pair i.i.d.\ bound \\
+$0.38234$ & Yu (2022)~\cite{Yu2022}; Cambie (2022)~\cite{Cambie2022} & Coupled / dependent distributions \\
+$0.38271$ & Liu (2023)~\cite{Liu2023} & Conditionally i.i.d.\ couplings \\
+$0.38288525$ & Jiang (2026)~\cite{Jiang2026} & Global couplings, inverse multiplicities \\
+$0.3828852549\ldots$ & Costa and Sadhu (2026)~\cite{CostaSadhu2026} & Mixed coupling protocols \\
+$0.38880$ & Yang and Zhang (2026)~\cite{YangZhang2026} & Random prefix + 3-pair resampling \\
+$\frac{39}{100} = 0.39$ & This work (companion repo) & Single-stage; pure-kernel Lean~4 \\
+$\frac{3556098190011}{8890000000000} > \frac{2}{5}$ & \textbf{Theorem~\ref{thm:main}} & Two-stage; exact Python + Lean~4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In this paper we establish an unconditional lower bound strictly exceeding $2/5$.
+
+\begin{theorem}[Main Theorem]\label{thm:main}
+For every finite union-closed family $\calF$ of finite sets containing at least one nonempty set, there exists an element $x$ appearing in at least
+\[
+C_* = \frac{3556098190011}{8890000000000} > 0.4000110449 > \frac{2}{5}
+\]
+of the sets in $\calF$. Consequently, $C_6 \ge C_* > 2/5$.
+\end{theorem}
+
+All logarithms in this paper are natural logarithms, and entropy is measured in nats: for a binary omission probability $x \in [0,1]$, $h(x) = -x\log x - (1-x)\log(1-x)$ with $0\log 0 := 0$. Every decimal parameter below is exact. Fix
+\begin{equation}\label{eq:params}
+s = 0.599989, \qquad b = 0.778, \qquad \alpha = 0.036, \qquad \delta = 2\times 10^{-7}.
+\end{equation}
+Given a probability law on binary words $\{0,1\}^n$ with coordinatewise bitwise OR written as union $\cup$, define three output words $Z, U, V$ from independent draws $X, Y$ of this law as follows:
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item Form the first receipt $Z = X \cup Y$. Conditional on the \emph{entire} word $Z$, draw two conditionally independent ordered pairs $A, A'$ from the posterior law $(X,Y) \mid Z$, and put $D = (A, A')$.
+\item Select one arm from $A$ and one arm from $A'$ to form an ordered pair $P = (P_1, P_2)$, and set the first cross-union $U = P_1 \cup P_2$. By arm-swap symmetry within each posterior return, all four deterministic selections induce the same law on $P$, and exchanging $A$ with $A'$ makes $P$ exchangeable.
+\item Conditional on the \emph{entire} word $U$, draw two conditionally independent copies of $P \mid U$ with joint quadruple $D_2$, select one arm from each copy, and let $V$ be their union. Again all four selections induce the same law on $V$.
+\end{enumerate}
+Crucially, the input pair $P$ at step~3 does not need to have independent arms. If the support of $X$ is union-closed, then $Z$, $U$, and $V$ all remain supported in that family.
+
+\begin{theorem}[Two-Stage Word-Entropy Inequality]\label{thm:word}
+Let $X$ be a random binary word in $\{0,1\}^n$ such that $\Prb(X_i = 0) \ge s$ for every coordinate $i \in \{1,\dots,n\}$. With the parameters~\eqref{eq:params} and outputs $Z, U, V$ defined above,
+\begin{equation}\label{eq:word-ineq}
+(1 - \alpha) H(U) + \alpha H(V) + b H(Z) \;\ge\; (1 + b + \delta) H(X).
+\end{equation}
+\end{theorem}
+
+\begin{proof}[Deduction of Theorem~\ref{thm:main} from Theorem~\ref{thm:word}]
+If $|\calF| = 1$, then the unique set in $\calF$ is nonempty and every element of it has frequency~$1$. Suppose $M_0 = |\calF| \ge 2$ and let $p$ be the maximum element frequency in $\calF$. Assume for contradiction that
+\[
+p < C_* = \frac{(1 - s)(1 + b + \delta)}{1 + b} = \frac{3556098190011}{8890000000000}.
+\]
+Choose $a \in (0, 1]$ such that $a > (1 + b)/(1 + b + \delta)$ and $ap \le 1 - s$. For any integer $N \ge 1$, identify $\calF^N$ with binary words on $N$ disjoint copies of the ground set, and form a random word $X^{(N)}$ by flipping a single coin: with probability $a$, draw uniformly from $\calF^N$, and with probability $1 - a$, output the all-zero word (empty set). The support of $X^{(N)}$ lies inside $\calF^N \cup \{\emptyset\}$, which is union-closed of cardinality at most $M_0^N + 1$. Every coordinate of $X^{(N)}$ has omission probability at least $1 - ap \ge s$. Conditioning on the coin gives $H(X^{(N)}) \ge a N \log M_0$, whereas each output $Z, U, V$ takes at most $M_0^N + 1$ values and hence has entropy at most $\log(M_0^N + 1)$. Applying Theorem~\ref{thm:word} yields
+\[
+(1 + b)\log(M_0^N + 1) \;\ge\; (1 + b + \delta) a N \log M_0.
+\]
+Dividing by $N \log M_0$ and letting $N \to \infty$ gives $1 + b \ge (1 + b + \delta) a$, contradicting the choice of $a$.
+\end{proof}
+
+\paragraph{Overview of the proof and verification.}
+The principal obstacle to surpassing $2/5$ in single-stage posterior resampling is a local split configuration ($m = 3/5$, $z \approx 0.34775$) where both the first cross-union bound $w$ and the receipt entropy bound $4h(m) - j$ fall strictly below $h(m)$. Introducing a second posterior draw $V$ with its own small weight $\alpha = 0.036$ recovers part of the conditioning slack lost when bounding $H(U)$ sitewise, via an exact cancellation of $2H(P)$ in $H(U) + H(V)$. All inequalities required for Theorem~\ref{thm:word} are proved from first principles in Sections~\ref{sec:accounting}--\ref{sec:cert}, without relying on any external preprints or unverified numerical bounds. The finite 64-band certificate is independently verified in exact integer/rational arithmetic (\texttt{verify.py}) and formally verified in Lean~4.36.0 (\texttt{lean/}), as detailed in Section~\ref{sec:verification}. Section~\ref{sec:obstructions} certifies sharp method-specific ceilings showing why our weights cannot exceed $0.40001230$ under averaged history transfer.
+
+\paragraph{AI assistance disclosure.}
+Mathematical exploration, certificate search, exact verifier implementation, proof drafting, Lean~4 formalization, and internal cross-verification were carried out with AI assistance (OpenAI Codex, Anthropic Claude, and Google Antigravity) under the direction, review, and verification of the author. All mathematical claims are backed by independently reproducible exact-arithmetic and Lean~4 machine checks.
+
+\section{Exact Accounting in One Coordinate Order}\label{sec:accounting}
+
+We use only elementary properties of finite discrete entropy: the chain rule, nonnegativity of relative entropy $\DKL(p \Vert q) = \sum p \log(p/q) \ge 0$ (from $\log t \le t - 1$), data processing for statistics, and the fact that conditioning reduces entropy (with zero-probability terms handled by continuity).
+
+For any exchangeable pair of binary words $R = (R_1, R_2)$ of length $n$, let $T = R_1 \cup R_2$ be its receipt, and let $J^*$ be the concatenation of two conditionally independent returns drawn from $R \mid T$. Since each marginal return has the same law as $R$ and determines $T$,
+\begin{equation}\label{eq:Jstar}
+H(J^*) = H(T) + 2 H(R \mid T) = 2 H(R) - H(T).
+\end{equation}
+Fix the coordinate order $1, \dots, n$. At coordinate $i$, define
+\[
+h_R = H(R_i \mid R_{<i}), \quad u_R = H(T_i \mid R_{<i}), \quad j_R = H(J^*_i \mid J^*_{<i}), \quad v_R = H(T_i \mid J^*_{<i}),
+\]
+and let $w_R$ denote the average of the four cross-output bit entropies at coordinate $i$ given $J^*_{<i}$.
+
+\begin{lemma}\label{lem:generic-site}
+For every exchangeable word pair $R$ and every coordinate $i$,
+\begin{equation}\label{eq:generic-bounds}
+v_R \le u_R, \qquad j_R \le v_R + 2(h_R - u_R),
+\end{equation}
+and the full cross-output entropy is at least $\sum_{i=1}^n w_R$.
+\end{lemma}
+
+\begin{proof}
+Since $J^*_{<i}$ contains $R_{<i}$ for either marginal return, conditioning gives $v_R \le u_R$. For the second inequality, reveal the receipt bit $T_i$ first:
+\[
+j_R = H(T_i \mid J^*_{<i}) + H(J^*_i \mid J^*_{<i}, T_i) \le v_R + 2 H(R_i \mid R_{<i}, T_i) = v_R + 2(h_R - u_R),
+\]
+where each return is bounded given only its own past and $T_i$. Finally, for each of the four fixed arm selections, the cross-output prefix is a deterministic function of $J^*_{<i}$; summing conditional bit entropies over $i$ and averaging over the four identically distributed selections yields $\sum_i w_R$ as a lower bound on the cross-output entropy.
+\end{proof}
+
+We apply Lemma~\ref{lem:generic-site} with subscript~$1$ for $R = (X, Y)$ (suppressing subscript~$1$ on $u, j, v, w$ and setting $F = D_{<i}$) and subscript~$2$ for $R = P$. At site $i$, let
+\[
+Q = \Prb(X_i = 0 \mid X_{<i}), \qquad m = \E[Q], \qquad e = \E[h(Q)], \qquad u = \E[h(Q\widetilde{Q})],
+\]
+where $\widetilde{Q}$ is an independent copy of $Q$. Then $h_1 = 2e$ and $m \ge s$. Setting $L_2 = 2h_2 + w_2 - j_2$, identity~\eqref{eq:Jstar} and Lemma~\ref{lem:generic-site} yield the three global relations
+\begin{equation}\label{eq:global-three}
+H(Z) = 4 H(X) - \sum_{i=1}^n j, \qquad H(U) \ge \sum_{i=1}^n w, \qquad H(U) + H(V) \ge \sum_{i=1}^n L_2.
+\end{equation}
+The third bound holds because $H(P) = \sum_i h_2$ cancels identically in $H(U) = 2H(P) - \sum_i j_2$ and $H(V) \ge \sum_i w_2$. Notice also that
+\[
+H(U) - \sum_{i=1}^n w = \sum_{i=1}^n \bigl[(u_2 - w) + (2h_2 - u_2 - j_2)\bigr],
+\]
+where $u_2 \ge w$ (since the selected pair's past $P_{<i}$ is a projection of $F$) and $2h_2 - u_2 - j_2 \ge u_2 - v_2 \ge 0$ by~\eqref{eq:generic-bounds}. Thus the second posterior draw explicitly accounts for a fraction $\alpha$ of the first cross-union's conditioning slack.
+
+Since $1 - 2\alpha = 0.928 > 0$, summing the sitewise score
+\begin{equation}\label{eq:site-target}
+S_i := (1 - 2\alpha) w + \alpha L_2 - b j + (3b - 1) e \;\ge\; \delta e
+\end{equation}
+with weights $b, 1-2\alpha, \alpha$ on~\eqref{eq:global-three} immediately implies Theorem~\ref{thm:word}.
+
+\paragraph{The common-receipt table.}
+Code the state of an ordered bit pair $(r_1, r_2)$ as $0$ for $(0,0)$ (both omitted), $1$ for $(0,1)$, $2$ for $(1,0)$, and $3$ for $(1,1)$ (neither omitted). Conditional on any refinement of the joint past at either stage, equality of receipt bits forces the two return states to have a joint table $J$ supported on $\{(0,0)\} \cup \{1,2,3\}^2$. Write $z = J_{00}$ and, when $z < 1$, let $Q_J$ be the normalized 9-cell tail on $\{1,2,3\}^2$ (with $(1-z)\cdot(\cdots) := 0$ when $z=1$). The four cross-output omission probabilities are $p_{ab} = z + J_{ab}$ for $a,b \in \{1,2\}$. Define
+\[
+W(J) := \frac{1}{4}\sum_{a,b \in \{1,2\}} h(p_{ab}).
+\]
+
+\begin{lemma}\label{lem:three-quarters}
+For every common-receipt table $J$ with zero-cell mass $z = J_{00}$,
+\begin{equation}\label{eq:W-three-quarters}
+W(J) \;\ge\; \frac{3}{4} h(z).
+\end{equation}
+Consequently, $w_R \ge \frac{3}{4} v_R$ at both stages, and
+\begin{equation}\label{eq:L2-fallback}
+L_2 \;\ge\; 2 u_2 - \frac{1}{4} v_2 \;\ge\; \frac{7}{4} u_2 \;\ge\; \frac{7}{4} w.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+At fixed $z$, $W(J)$ is concave in the 9-cell tail $Q_J$. At each extreme point of the tail simplex, at most one cell $(a,b) \in \{1,2\}^2$ receives mass $1-z$, shifting at most one of the four $p_{ab}$ from $z$ to $1$ and leaving the other three equal to $z$. Hence $W(J) \ge \frac{3}{4} h(z)$. Taking expectations gives $w_R \ge \frac{3}{4} v_R$. Combining~\eqref{eq:generic-bounds} ($j_2 \le v_2 + 2(h_2 - u_2)$) with $w_2 \ge \frac{3}{4}v_2$, $v_2 \le u_2$, and $u_2 \ge w$ yields~\eqref{eq:L2-fallback}.
+\end{proof}
+
+\section{The Low-Entropy Cutoff}\label{sec:low-entropy}
+
+Set $c_L := 1 - \alpha/4 = 0.991$. Combining~\eqref{eq:generic-bounds}, \eqref{eq:W-three-quarters}, \eqref{eq:L2-fallback}, and $b = 0.778 \ge \frac{3}{4} c_L = 0.74325$, we obtain
+\begin{equation}\label{eq:low-entropy-reduction}
+S_i \;\ge\; c_L w - b j + (3b - 1)e \;\ge\; 2b u + \Bigl(\frac{3}{4} c_L - b\Bigr) v - (1+b)e \;\ge\; \Bigl(b + \frac{3}{4} c_L\Bigr) u - (1+b)e.
+\end{equation}
+This trivially verifies~\eqref{eq:site-target} when $e = 0$.
+
+\begin{lemma}\label{lem:low-entropy}
+If $0 < e \le 10^{-10}$ and $m \ge s$, then~\eqref{eq:site-target} holds.
+\end{lemma}
+
+\begin{proof}
+Define $A(x) = h(x)/x$ on $(0,1]$, which decreases strictly from $+\infty$ to $0$, and let $q \in (0,1)$ satisfy $A(q) = e/m$. We claim that $u \ge m^2 A(q^2)$. Under the size-biased law $\mu(dx) = (x/m)\,d\Prb_Q(x)$, we have $\E_\mu[A(X)] = e/m$ and $\E_{\mu \otimes \mu}[A(XY)] = u/m^2$. For any fixed $y \in (0,1]$, the function $t \mapsto A(y A^{-1}(t))$ is convex: since $A'(x) = \log(1-x)/x^2 < 0$, its derivative at $t = A(x)$ equals $\frac{\log(1-xy)}{y\log(1-x)}$, and differentiating with respect to $x$ gives
+\[
+\frac{d}{dx}\left(\frac{\log(1-xy)}{y\log(1-x)}\right) = \frac{y\phi(x) - \phi(xy)}{y(1-x)(1-xy)\log^2(1-x)} \;\le\; 0,
+\]
+where $\phi(x) = -(1-x)\log(1-x)$ is concave on $[0,1)$ with $\phi(0)=0$, so $\phi(xy) \ge y\phi(x)$. Since $A^{-1}$ is decreasing, this derivative increases with $t$, establishing convexity (extending by continuity to $y=1$). Applying Jensen's inequality in each independent variable gives $u/m^2 \ge A(q^2)$.
+
+Put $d = 1 - q$ and $d_0 = 7\times 10^{-12}$. Because $s\,h(d_0) > (1-d_0)\cdot 10^{-10}$, monotonicity of $A$ implies $0 < d < d_0$. Using $x(1 - \log x - x) \le h(x) \le x(1 - \log x)$ for $x \in (0,1)$, together with $1 - q^2 = (1+q)d$ and $(1+q)/q \ge 2$, we obtain
+\[
+\frac{u}{e} \;\ge\; s \frac{h(q^2)}{q\,h(q)} \;\ge\; 2s \left(1 - \frac{\log 2 + 2d_0}{1 + \log(1/d_0)}\right).
+\]
+Direct exact evaluation confirms $(b + \frac{3}{4}c_L)\cdot 2s\bigl(1 - \frac{\log 2 + 2d_0}{1 + \log(1/d_0)}\bigr) > 1 + b + \delta$, so~\eqref{eq:low-entropy-reduction} implies $S_i \ge \delta e$.
+\end{proof}
+
+\section{Barycentric Refinement and History-Transfer Lifting}\label{sec:refinement}
+
+When $e > 10^{-10}$, since $e \le h(m) \le h(s) < 0.674$, we select a certificate band $[l, r]$ containing $e$ from a family of 64 contiguous bands covering $[10^{-10}, 0.674]$. Each band carries an ordered node grid $0 = t_0 < t_1 < \dots < t_M = 1$.
+
+For any forecast $x \in [0,1]$, let $\pi$ be the unique barycentric distribution on the bracketing grid nodes with mean $x$. Given its own past and current bit, each of the four arms in $D$ independently draws a private label $t$ with kernel
+\[
+\Prb(t \mid \text{omission}, x) = \frac{\pi_t t}{x}, \qquad \Prb(t \mid \text{presence}, x) = \frac{\pi_t (1-t)}{1-x}
+\]
+(restricted to positive-probability branches). By Bayes' rule, conditional on an arm's own past, its label marginal is $\pi$, and conditional on its own past and label $t$, its omission probability is exactly $t$. For a single return with labels $(x,y)$, its four-state law is
+\[
+P_{xy} = \bigl(xy,\; x(1-y),\; (1-x)y,\; (1-x)(1-y)\bigr).
+\]
+Let $T$ denote the unconditional single-arm label, which satisfies $\E[T] = m$, and write $e' = \E[h(T)]$ and $\Delta = e - e'$. Then $0 \le \Delta \le \E[d(T)]$, where for each grid node $t$, $d(t)$ upper-bounds the chord error of $h$ over both adjacent grid intervals via tangent lines at interior points.
+
+Let $F'$ augment $F$ with all four private labels, denote the refined first-stage table by $J$, and set $w' = \E[W(J)]$ and $j' = \E[H(J)]$. Conditioning gives $w \ge w'$. Because the four labels are conditionally independent given $(F, D_i)$ while their joint entropy given $F$ is at most the sum of their individual entropies given their own pasts, we have $j - j' \le 4\Delta$. Substituting into~\eqref{eq:site-target} yields
+\begin{equation}\label{eq:refined-score}
+S_i \;\ge\; (1 - 2\alpha) w' + \alpha L_2 - b j' + (3b - 1) e' - (1 + b)\Delta.
+\end{equation}
+
+\paragraph{Per-site history-transfer lifting.}
+For the selected pair $P$, let $K$ consist of the uniformly chosen selection indices together with $F'$. Then $K$ determines $P_{<i}$ without altering the law of $P$. At site $i$ in the second stage, independently attach to each of the two second-stage returns a private extension copy of $K$, sampled from the conditional law of $K$ given only that return's $(P_{<i}, P_i)$. Because this construction is local to site $i$ and uses independent coins given the two prefixes through $i$, each extended return has the exact marginal $(P_{<i}, P_i, K)$ with \emph{no} assumption of conditional independence between the two first-stage histories given a partial receipt.
+
+Conditional on both extended histories, the second-stage return table $J_2'$ retains the common-receipt support $\{(0,0)\} \cup \{1,2,3\}^2$. Let $w_2' = \E[W(J_2')]$, $j_2' = \E[H(J_2')]$, and let $P^K$ be the four-state law of $P_i$ given its own $K$. Conditioning gives $w_2 \ge w_2'$. By the exact same two-entropy bound as for private labels,
+\begin{equation}\label{eq:transfer-lift}
+j_2 - j_2' \;\le\; 2\bigl(h_2 - \E[H(P^K)]\bigr), \qquad
+L_2 \;\ge\; 2\E[H(P^K)] + \E\bigl[W(J_2') - H(J_2')\bigr].
+\end{equation}
+
+\section{The Second-Stage Variational Dual}\label{sec:secondary}
+
+Given four arbitrary \emph{predictions} $q^{(1)}, q^{(2)}, q^{(3)}, q^{(4)} \in [0,1]$ for the four cross-output omission probabilities of a common-receipt table $J$, let $g_{df}$ denote the geometric mean of the four probabilities assigned to the realized cross-output bits of cell $(d,f)$:
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item cell $(0,0)$ uses all four omission predictions;
+\item each of the four singleton-output cells $(a,b) \in \{1,2\}^2$ uses one omission prediction and three presence predictions;
+\item the five remaining tail cells use all four presence predictions.
+\end{itemize}
+Thus the 10 active cells partition into six distinct output patterns. By nonnegativity of binary KL divergence, $W(J) = \inf_g \bigl(-\sum_{df} J_{df}\log g_{df}\bigr)$. Normalizing $k_{df} g_{df}$ gives the exact variational equivalence
+\begin{equation}\label{eq:dual-equiv}
+W(J) - H(J) \;\ge\; \sum_{df} J_{df}\log k_{df} \quad\forall\, J
+\quad\Longleftrightarrow\quad
+\sum_{df} k_{df} g_{df} \;\le\; 1 \quad\forall\,\text{predictions}.
+\end{equation}
+
+Certificate bands of type~\textbf{L} bypass the second-stage dual and apply~\eqref{eq:L2-fallback} directly. Bands of type~\textbf{H} specify positive parameters $A_0, C_0, A_1, C_1$ and $\rho \in (0, 1/2)$, defining
+\[
+t = (\rho, \rho, 1 - 2\rho), \qquad v_* = \frac{\rho}{1 + \rho}, \qquad T_* = (v_*, v_*, 1 - 2v_*).
+\]
+Consider the collection of four-entry state vectors comprising all \emph{generic} vectors $(A_0, C_0 R)$ (for arbitrary three-state laws $R$) together with the single \emph{special} vector $(A_1, C_1 T_*)$.
+
+\begin{lemma}\label{lem:secondary-admissible}
+Assume the following finite checks hold:
+\begin{enumerate}[leftmargin=2em,itemsep=1pt]
+\item $A_0^8 + C_0^8 \le 1$, $A_0 A_1 \le 1$, and $C_0 C_1 \le 1$;
+\item for both the mixed pairing $(u,v) = ((A_0, C_0 e_1), (A_1, C_1 T_*))$ and the special self-pairing $(u,v) = ((A_1, C_1 T_*), (A_1, C_1 T_*))$, there exist six positive integers $R_0, \dots, R_5$ of sum $N$ such that the six pattern-grouped weights $w_j / D_2^*$ ($D_2^* = 10^{38}$, rounded strictly upwards from $k_{df} = u_d v_f$) satisfy $w_j^4 J_j^* \le (R_j D_2^*)^4$ for all $j \in \{0,\dots,5\}$, where $J_j^*$ is the product of the four reference output masses matching pattern $j$.
+\end{enumerate}
+Then~\eqref{eq:dual-equiv} holds with $k_{df} = u_d v_f$ for every pair $(u, v)$ in the collection.
+\end{lemma}
+
+\begin{proof}
+For two generic vectors at fixed $z$, Lemma~\ref{lem:three-quarters} and tail KL minimization give a gap of at least $-\frac{1}{4}h(z) - 2z\log A_0 - 2(1-z)\log C_0 \ge -\frac{1}{4}\log(A_0^8 + C_0^8) \ge 0$. For one generic vector and one special vector, linearity in $R$ reduces to the three vertices $e_1, e_2, e_3$; vertex $e_2$ matches $e_1$ by arm swap, and for $e_3$ only all-omission and all-presence patterns occur, whose geometric means sum to at most~$1$ by AM--GM, so $A_0 A_1 \le 1$ and $C_0 C_1 \le 1$ suffice. For the remaining two pairings, the reference predictions have $g_j^* = (J_j^*)^{1/4}/N$, and data processing bounds the mean bit divergence of any six-state law $P_0$ from these predictions by $\DKL(P_0 \Vert R/N)$; thus
+\[
+W(P_0) - H(P_0) - \sum_{j=0}^5 P_{0j}\log\frac{w_j}{D_2^*} \;\ge\; \sum_{j=0}^5 P_{0j}\log\frac{R_j / N}{(w_j / D_2^*) g_j^*} \;\ge\; 0. \qedhere
+\]
+\end{proof}
+
+Each first return carries a binary flag $b_x \in \{0,1\}$ determined solely by its ordered label pair; put $I = b_x b_y \in \{0,1\}$. Writing $P^K = (p, (1-p)R)$ with $p = p_{ab}$ for the selected indices, we apply Lemma~\ref{lem:secondary-admissible} to $J_2'$ using the matching generic vector when $I=0$ and the special vector when $I=1$. Under $t \otimes t$, the two projected omissions are independent with parameter $\rho$, so conditioning on not both being omitted yields exact law $T_*$. Data processing from $Q_J$ to the selected two bits, followed by conditioning on non-zero output, gives $(1-p)\DKL(R \Vert T_*) \le (1-z)\DKL(Q_J \Vert t \otimes t)$. Averaging over the four selections and setting $\bar{p} = z + \frac{1}{4}\sum_{a,b \in \{1,2\}} J_{ab}$, inequality~\eqref{eq:transfer-lift} yields the following second-stage lower bound.
+
+\begin{proposition}\label{prop:secondary}
+On any type~\textbf{H} band satisfying Lemma~\ref{lem:secondary-admissible},
+\begin{equation}\label{eq:L2-H}
+L_2 \;\ge\; 2 w' + \E[\calG(J)], \qquad
+\calG(J) := 2\bar{p}\log A_I + 2(1-\bar{p})\log C_I - 2I(1-z)\DKL(Q_J \Vert t\otimes t).
+\end{equation}
+\end{proposition}
+
+\section{Primary Certificate and Two-Exponent Vertex Mixing}\label{sec:mixing}
+
+Set $(c, a) = (c_L, 0)$ (with $\calG = 0$, flags and $\kappa = 0$) on type~\textbf{L} bands, and $(c, a) = (1, \alpha)$ on type~\textbf{H} bands. Define $B = b/c$ and $d_* = (3b-1)/c$. Applying~\eqref{eq:L2-fallback} or~\eqref{eq:L2-H} to~\eqref{eq:refined-score} yields
+\begin{equation}\label{eq:scaled-score}
+\frac{S_i}{c} \;\ge\; \E\bigl[W(J) - B H(J) + a\calG(J)\bigr] + d_* e' - (4B - d_*)\Delta.
+\end{equation}
+
+For each ordered grid-node pair $(t_1, t_2)$, the band assigns a positive four-vector $x = x(t_1, t_2)$, an effective tag $f_x(d)$ with $f_x(0) = 0$, and a flag $b_x \in \{0,1\}$. Set $\psi = (0, 1/4, 1/4, -3/4)$ and $\kappa \ge 0$. Suppose that for every common-receipt table $J$ and every pair of assigned tuples $(x, f_x, b_x)$ and $(y, f_y, b_y)$ (with $I = b_x b_y$),
+\begin{equation}\label{eq:pointwise-table}
+W(J) - B H(J) + a\calG(J) \;\ge\; \sum_{df} J_{df}\bigl[B\log(x_d y_f) + B f_x(d) f_y(f) + \kappa I \psi_d \psi_f\bigr].
+\end{equation}
+Because the two complete returns $A, A'$ (including private label coins) are conditionally i.i.d.\ given the entire receipt $Z$, any single-return feature $F_0$ satisfies the conditional-square PSD identity
+\[
+\E[F_0(A) F_0(A')] = \E\bigl[(\E[F_0(A) \mid Z])^2\bigr] \;\ge\; 0.
+\]
+Applying this to both $f_x(d)$ and $b_x \psi_d$ drops the two product features upon taking expectations in~\eqref{eq:pointwise-table}. The remaining log term integrates to $2B\E[P_{T_1 T_2} \cdot \log x(T_1, T_2)]$. Finally, verifying for all grid-node pairs $(t_1, t_2)$ the price inequality
+\begin{equation}\label{eq:node-prices}
+\begin{aligned}
+&2B\, P_{t_1 t_2} \cdot \log x(t_1, t_2) + \tfrac{1}{2} d_* [h(t_1) + h(t_2)] - \tfrac{1}{2}(4B - d_*)[d(t_1) + d(t_2)] \\
+&\qquad \ge\; \frac{\delta r}{c} + C(t_1, t_2) + C(t_2, t_1),
+\end{aligned}
+\end{equation}
+where $C(x, y) = a_x(y - s) + f_x^*(h(y) + d(y) - l) + g_x^*(r - h(y))$ with nonnegative prices $a_x, f_x^*, g_x^*$, implies~\eqref{eq:site-target} upon averaging over independent $(T_1, T_2)$, since $\E[T] \ge s$, $e' + \E[d(T)] \ge e \ge l$, $e' \le e \le r$, and $\delta r \ge \delta e$.
+
+\paragraph{Two-exponent $\ell^{B/\beta}$ vertex mixing.}
+Each assigned vector $x$ is a convex mixture $x = \sum_k \lambda_k x^k$ ($\lambda_k \ge 0$, $\sum_k \lambda_k = 1$) of base vertices $(x^k, \sigma_k, b_x)$ sharing a single flag (allowing arm-swapped orientations), with effective tag
+\[
+f_x(d) = \frac{\sum_k \lambda_k x^k_d \sigma_k}{x_d} \quad (d > 0), \qquad f_x(0) = 0.
+\]
+Put $\beta := B - 2aI$, so $1/2 < \beta \le B < 1$ and $B > 3/4$. Define cell weights $k_0 = x_0 y_0 A_I^{-2a/B}$ and, for $d, f > 0$,
+\begin{equation}\label{eq:kdf}
+\begin{aligned}
+\beta \log k_{df} &= B\log(x_d y_f) + B f_x(d) f_y(f) + \kappa I \psi_d \psi_f \\
+&\quad - 2a\log C_I - \frac{a}{2}\ind_{d,f \in \{1,2\}}\log\frac{A_I}{C_I} - 2aI\log(t_d t_f)
+\end{aligned}
+\end{equation}
+(omitting terms multiplied by zero on L bands). Expanding $H(J) = h(z) + (1-z)H(Q_J)$ and $\DKL(Q_J \Vert t\otimes t)$ transforms~\eqref{eq:pointwise-table} equivalently into
+\begin{equation}\label{eq:two-exp-table}
+W(J) - B h(z) - \beta(1-z) H(Q_J) \;\ge\; B z\log k_0 + \beta(1-z)\sum_{df > 0} Q_{J,df}\log k_{df}.
+\end{equation}
+Minimizing over $Q_J$ and then $z$ for fixed predictions yields the equivalent dual criterion
+\begin{equation}\label{eq:two-exp-pred}
+k_0 g_0^{1/B} + \left(\sum_{df > 0} k_{df} g_{df}^{1/\beta}\right)^{\beta/B} \;\le\; 1 \qquad \forall\,\text{predictions}.
+\end{equation}
+
+\begin{proposition}[Vertex Mixing]\label{prop:mixing}
+If~\eqref{eq:two-exp-pred} holds for every unordered pair of base vertices in their base orientations, then~\eqref{eq:pointwise-table} holds for all mixtures of vertices with fixed flags.
+\end{proposition}
+
+\begin{proof}
+Since $B/\beta \ge 1$, the second term in~\eqref{eq:two-exp-pred} is the $\ell^{B/\beta}$ norm of the vector $(k_{df}^{\beta/B} g_{df}^{1/B})_{df > 0}$, so the left-hand side is monotone and convex in $(k_0, (k_{df}^{\beta/B})_{df > 0})$. At any tail cell $(d,f)$, under the product weights $(\lambda_k x^k_d / x_d)(\nu_j y^j_f / y_f)$, the mean of $\sigma_k \sigma_j$ is $f_x(d) f_y(f)$. Raising~\eqref{eq:kdf} to power $\beta/B$ exposes the factor $x_d y_f \exp(f_x(d) f_y(f))$ times a constant independent of $(k,j)$; Jensen's inequality for $\exp$ bounds $k_{df}^{\beta/B}$ above by the $(\lambda_k \nu_j)$-mixture of the vertex values, while $k_0$ is bilinear. Arm swaps and table transpositions merely permute predictions and tail cells.
+\end{proof}
+
+\section{Conditional-Tail KL Contraction and Dyadic Certification}\label{sec:cert}
+
+Grouping equal output patterns in~\eqref{eq:two-exp-pred} merges the nine tail cells into five groups (the four singleton-output cells and the five-cell residual all-presence group). Replacing the six grouped weights by outward upper bounds $k_0, k_1, \dots, k_5$, it suffices to certify~\eqref{eq:two-exp-table} for every six-state law $(z, (1-z)p)$.
+
+First, Lemma~\ref{lem:three-quarters} immediately yields the fast shortcut: if
+\[
+k_0^{B/(B - 3/4)} + \left(\sum_{j=1}^5 k_j\right)^{\beta/(B - 3/4)} \;\le\; 1,
+\]
+then~\eqref{eq:two-exp-table} holds directly (using integer floors of both exponents is strictly stronger whenever both bases are at most~$1$). For remaining vertex pairs, we rely on an exact contraction inequality for the five-group tail.
+
+\begin{lemma}[Exact Factor-$1/2$ Conditional-Tail KL Contraction]\label{lem:kl-contraction}
+For any probability vectors $p, R$ on $\{1,\dots,5\}$ with $R > 0$,
+\begin{equation}\label{eq:kl-contraction}
+\sum_{j=1}^5 \Dbin(p_j \Vert R_j) \;\le\; 2\,\DKL(p \Vert R).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Consider $F(p) = \sum_{j=1}^5 \bigl[p_j \log p_j - (1-p_j)\log(1-p_j)\bigr]$ on the open simplex. Its Hessian is diagonal with entries $(1 - 2p_j)/(p_j(1-p_j))$. For any tangent vector $v$ with $\sum_j v_j = 0$, the quadratic form $v^\top \nabla^2 F(p)\, v$ is obviously nonnegative unless some coordinate, say $p_1$, exceeds $1/2$. For $x \in (0, 1/2)$, set $f(x) = x(1-x)/(1-2x)$. Since $f(x)/x = (1-x)/(1-2x)$ is increasing on $(0, 1/2)$ and $\sum_{j>1} p_j = 1 - p_1 < 1/2$, we have $\sum_{j>1} f(p_j) \le f(1-p_1)$. By Cauchy--Schwarz,
+\[
+\sum_{j>1} \frac{v_j^2}{f(p_j)} \;\ge\; \frac{(\sum_{j>1} v_j)^2}{\sum_{j>1} f(p_j)} \;\ge\; \frac{v_1^2}{f(1-p_1)} = \frac{(2p_1 - 1) v_1^2}{p_1(1-p_1)},
+\]
+canceling the negative first term. Thus $F$ is convex on the simplex. Expanding its nonnegative Bregman divergence at $R$ gives $F(p) - F(R) - \nabla F(R)\cdot(p-R) = \DKL(p\Vert R) - \sum_j (1-p_j)\log\frac{1-p_j}{1-R_j} \ge 0$, which rearranges to~\eqref{eq:kl-contraction} (boundary cases follow by continuity).
+\end{proof}
+
+Fix any positive reference six-state law $(r, (1-r)R)$ with $r \in (0,1)$, and let $g_0, \dots, g_5$ be the geometric means of its four output predictions. For each output $j \in \{1,2,3,4\}$, data processing on $(\ind_{\text{zero cell}}, \text{output bit } j)$ bounds the bit divergence by $\Dbin(z \Vert r) + (1-z)\Dbin(p_j \Vert R_j)$. Averaging over $j=1,\dots,4$ and applying Lemma~\ref{lem:kl-contraction} (dropping $\Dbin(p_5 \Vert R_5) \ge 0$) gives
+\[
+W \;\ge\; -\sum_{j=0}^5 J_j \log g_j - \Dbin(z \Vert r) - \frac{1}{2}(1-z)\DKL(p \Vert R).
+\]
+Substituting this into~\eqref{eq:two-exp-table} and dropping the nonnegative term $(\beta - 1/2)(1-z)\DKL(p \Vert R)$ shows that the gap in~\eqref{eq:two-exp-table} is at least
+\begin{equation}\label{eq:concave-gap}
+\Phi(z) := z Y + (1-z) T - (1-B)\Dbin(z \Vert r),
+\end{equation}
+where
+\[
+Y := B\log\frac{r}{k_0} - \log g_0, \qquad
+T := B\log(1-r) + \min_{1 \le j \le 5}\left\{\beta\log\frac{R_j}{k_j} - \log g_j\right\}.
+\]
+Since $\Phi(z)$ is strictly concave in $z$ for fixed $(r, R)$, verifying $\Phi(i/d) \ge 0$ and $\Phi((i+1)/d) \ge 0$ certifies~\eqref{eq:two-exp-table} on the entire dyadic interval $[i/d, (i+1)/d]$. Starting at $[0,1]$ and recursively splitting any uncertified interval into both dyadic children yields a complete finite cover whenever the recursion terminates with acceptance.
+
+\section{Machine Verification, Lean~4 Formalization, and Artifacts}\label{sec:verification}
+
+\paragraph{Exact-arithmetic Python verifier.}
+The public repository hosts the pinned pure-integer witness file \texttt{cert/c6\_v4\_rows.json.gz} ($64$ contiguous entropy bands: $43$ type~\textbf{L} and $21$ type~\textbf{H}, covering $[10^{-10}, 0.674]$) and the standalone Python~3.9+ verifier \texttt{verify.py} (standard library only, no network). Every acceptance test uses exact integer and rational arithmetic with outward-rounded directed logarithms at scale $U_0 = 10^{21}$ (using a 4096-entry lookup table and a monotone degree-4 Taylor lower bound, with ceiling-rounded \texttt{upper\_exp} certified by a reverse lower-log check). Floating point is used solely to propose candidate reference vectors $R$ and exponentials; every accepted proposal must pass an exact integer inequality. In addition to certifying all $125{,}830$ node-pair price inequalities and $3{,}412{,}087$ unordered vertex pairs, \texttt{verify.py} runs an independent exact full-word audit over all $4{,}943$ labelled union-closed families on $n=4$ ($12{,}622{,}300$ two-stage atoms) plus $31$ nonclosed adversaries ($15{,}226$ atoms), and \texttt{tests/test\_controls.py} adds 55-digit decimal cross-checks and 7 negative controls.
+
+\paragraph{Lean~4.36.0 formalization of Theorem~\ref{thm:main}.}
+The \texttt{lean/} subdirectory (commit \texttt{9f88d08}, $16{,}285$ lines across 27 Lean files, Lean~\texttt{4.36.0} + Mathlib~\texttt{v4.36.0}) formally proves both theorem declarations \texttt{union\_closed\_two\_fifths\_exact} ($C_6 \ge C_*$) and \texttt{union\_closed\_two\_fifths} ($C_6 \ge 2/5$), stated in \texttt{Challenge.lean} and \texttt{Verify.lean} using only standard Mathlib types (\texttt{Finset}, $\R$, \texttt{Finset.card}, \texttt{Finset.filter}) with zero custom definitions:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+\item \textbf{Pure-kernel mathematics ($13{,}203$ lines):} all mathematical arguments---entropy, two-stage posterior resampling, low-entropy cutoff, barycentric refinement, secondary-stage certification, history-transfer lifting, two-exponent duality, directed integer logarithm soundness, band checker soundness, and tensor-power amplification---are proved inside Lean's kernel with zero \texttt{sorry} (outside \texttt{Challenge.lean} stubs), zero \texttt{Float}, zero \texttt{@[extern]}/\texttt{@[implemented\_by]}, zero \texttt{partial}/\texttt{unsafe}/\texttt{opaque}, and zero \texttt{set\_option}.
+\item \textbf{Isolated \texttt{native\_decide}:} execution of the 64 integer band checks ($3{,}412{,}087$ vertex pairs) uses \texttt{native\_decide} strictly isolated to 64 single-line theorems in \texttt{C6V4/CertGroup0.lean}--\texttt{CertGroup11.lean}, running the precompiled pure-\texttt{Init} total integer checker \texttt{C6V4Exec.lean} ($980$ lines). Clean-slate rebuild via \texttt{lean/verify.sh} completes in under 8 minutes on a 12-core Apple M6 machine ($4{,}657$ jobs, zero errors) and verifies that \texttt{\#print axioms} reports strictly \texttt{[propext, Classical.choice, Quot.sound]} together with the 64 explicit Lean~4.36 per-band \texttt{native\_decide} axioms.
+\end{itemize}
+
+\paragraph{Companion strictly pure-kernel Lean~4 formalization of $C_6 \ge 39/100$.}
+To provide an unconditionally kernel-only benchmark compatible with zero-\texttt{native\_decide} registries such as Palomar, the companion repository \texttt{Civitasmass/union-closed-39-100} (commit \texttt{7e18df46}) formalizes $C_6 \ge 39/100 = 0.39$ via the single-stage resampling inequality $(3 + \frac{1}{2000})H(X) \le H(U_{11}) + 2H(Z)$ with an ultra-compact 6-band certificate ($437$ base vertices, $19{,}413$ vertex pairs, $5{,}289$ node pairs) verified entirely inside Lean's kernel (zero \texttt{native\_decide}, axioms strictly \texttt{[propext, Classical.choice, Quot.sound]}).
+
+\begin{table}[t]
+\centering
+\caption{Reproducible artifacts, pinned commits, and SHA-256 checksums.}
+\label{tab:artifacts}
+\footnotesize
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Artifact & Identifier / SHA-256 \\
+\midrule
+Main repo ($C_6 > 2/5$ + \texttt{lean/}) & \url{https://github.com/Civitasmass/union-closed-two-fifths} (\texttt{9f88d08}) \\
+\texttt{cert/c6\_v4\_rows.json.gz} & \texttt{\scriptsize 27d0e59f14335cdd9de9b8fddb8549d75a5ab748939c0d7ecb05077c3acdf815} \\
+Decompressed JSON ($5{,}187{,}408$ B) & \texttt{\scriptsize 911ad6c175f84f952ba76326c0a5a40f8e3ad61483a3d0d5f62a829dc3e878b6} \\
+\texttt{verify.py} & \texttt{\scriptsize cbacdc5e1c7ca634a00498b03dd8358bef90087f1f38ed238ddea865d5ee99f5} \\
+\texttt{PROOF.md} & \texttt{\scriptsize a28eecb7fd16a3ffa1e3d2cd5086613fabc627b6d127bbb9d186e97b4f7dc0bd} \\
+\texttt{tests/test\_controls.py} & \texttt{\scriptsize db0424c2235cf7944b4d903e9f95d756d834065d0c9a8f2bd704e02c5782d20e} \\
+Companion repo ($C_6 \ge 39/100$) & \url{https://github.com/Civitasmass/union-closed-39-100} (\texttt{7e18df46}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Method-Specific Obstructions and Scope}\label{sec:obstructions}
+
+Section~11 of \texttt{PROOF.md} (and \texttt{verify.py}) also certifies four exact barriers clarifying why the present weights sit near their method-specific optimum and why alternative shortcuts fail:
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item \textbf{Direct lift at the old split:} At $m = 3/5$, $z = 0.34775$, $p = m^2$, $v = m/(1+m)$, $a_* = (1-p)/(1-z)$, and $q = z + (1-z)v^2$, both single-stage terms $w = a_* h(q)$ and $4h(m)-j$ lie strictly below $h(m)$, whereas the second-stage term in Proposition~\ref{prop:secondary} with $\rho = v$, $A_1 = 0.957424289$, $C_1 = 1.040805996$ reverses the sign strictly past $(1+b+\delta)h(m)$ even before price optimization.
+\item \textbf{Fixed-weight i.i.d.\ one-bit ceiling ($0.400039$):} On i.i.d.\ coordinates of omission rate $m$, the output omission rates are $p = m^2$, $q = p + (1-p)(m/(1+m))^2$, and $r = q + (m-q)^2/(1-q)$. At frequency $0.400039$, inequality~\eqref{eq:word-ineq} fails even with $\delta = 0$ on a single bit.
+\item \textbf{Averaged history-transfer ceiling ($c_0 = 0.40001230$):} Comparing split versus pooled one-site experiments at $m = 1 - c_0$ and $z = 0.34632$ shows that any label-only channel holding second-stage parameters fixed across buckets cannot reach $c_0$ (even after empty-set product amplification). Our certified bound $0.4000110449\ldots$ lies within $1.26\times 10^{-6}$ of this ceiling.
+\item \textbf{Local two-table relaxation ($0.40229$) and prescribed-order causal masking ($2/5$):} In a local two-table relaxation where the projected past knows the split bucket, $S_i < 0$ at $m = 1 - 0.40229$, $z = 0.34341828$ for all $b \ge 0$ and $0 \le \alpha \le 1/2$. Separately, an explicit prefix-masking construction rules out prescribed-order positive causal couplings with joint omission $xy + \theta x(1-x)y(1-y)$ ($0 < \theta \le 1$) for general laws at frequency $2/5$, forcing both $H(Z)/H(X)$ and $H(U)/H(X)$ to zero.
+\end{enumerate}
+
+The weights~\eqref{eq:params} were chosen by numerical exploration; whether tighter global weights or history-dependent multi-stage protocols can approach or exceed $0.405$ (and whether cross-site constraints rule out the local two-table relaxation at $0.40229$) remains open.
+
+\begin{thebibliography}{12}
+
+\bibitem{Gilmer2022}
+J.~Gilmer,
+\emph{A constant lower bound for the union-closed sets conjecture},
+arXiv:2211.09055, 2022.
+
+\bibitem{Sawin2022}
+W.~Sawin,
+\emph{An improved lower bound for the union-closed set conjecture},
+arXiv:2211.11504, 2022.
+
+\bibitem{ChaseLovett2022}
+Z.~Chase and S.~Lovett,
+\emph{Approximate union closed conjecture},
+arXiv:2211.11689, 2022.
+
+\bibitem{AHS2022}
+R.~Alweiss, B.~Huang, and M.~Sellke,
+\emph{Improved lower bound for Frankl's union-closed sets conjecture},
+arXiv:2211.11731, 2022.
+
+\bibitem{Pebody2022}
+L.~Pebody,
+\emph{Extension of a method of Gilmer},
+arXiv:2211.13139, 2022.
+
+\bibitem{Yu2022}
+L.~Yu,
+\emph{Dimension-free bounds for the union-closed sets conjecture},
+arXiv:2212.00658, 2022.
+
+\bibitem{Cambie2022}
+S.~Cambie,
+\emph{Better bounds for the union-closed sets conjecture using the entropy approach},
+arXiv:2212.12500, 2022.
+
+\bibitem{Liu2023}
+J.~Liu,
+\emph{Improving the lower bound for the union-closed sets conjecture via conditionally IID coupling},
+arXiv:2306.08824, 2023.
+
+\bibitem{Jiang2026}
+Y.~Jiang,
+\emph{Entropy bounds and global couplings for union-closed families},
+arXiv:2609.08291, 2026.
+
+\bibitem{CostaSadhu2026}
+S.~Costa and A.~Sadhu,
+\emph{Beyond Liu's 0.382709 threshold for the union-closed sets conjecture},
+arXiv:2610.02295, 2026.
+
+\bibitem{YangZhang2026}
+Y.~Yang and Y.~Zhang,
+\emph{A frequency bound of 0.3888 for union-closed families},
+Hexagon preprint \texttt{hexagon:2612.01098v1}, December 2026.
+
+\end{thebibliography}
+
+\end{document}
