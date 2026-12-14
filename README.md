@@ -1,10 +1,11 @@
 # Union-closed sets conjecture: $C_6 > \frac{2}{5}$
 
+[![Hexagon](https://img.shields.io/badge/Hexagon-2612.02008v1-2563eb)](https://hexagonmath.org/2612.02008v1)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25186499.svg)](https://doi.org/10.5281/zenodo.25186499)
 
 For every finite union-closed family $\mathcal{F}$ with nonempty union, some element lies in at least a $C_6$ fraction of the sets in $\mathcal{F}$ (`teorth/optimizationproblems`, constant `6a`).
 
-This repository contains the self-contained proof (`PROOF.md` and the compiled 12-page AMS preprint in `paper/union_closed_two_fifths.pdf`, submitted to Hexagon as `hexagon:2612.02008`), pinned pure-integer witness file (`cert/c6_v4_rows.json.gz`), standalone Python 3.9+ exact verifier (`verify.py`), independent high-precision + negative-control test suite (`tests/test_controls.py`), and a full Lean `4.36.0` formalization (`lean/`, with all mathematical arguments proved in Lean's kernel and `native_decide` strictly isolated to the 64 pure-integer band checks) certifying
+This repository contains the self-contained proof (`PROOF.md` and the published 12-page AMS preprint [hexagon:2612.02008v1](https://hexagonmath.org/2612.02008v1), local copy in `paper/union_closed_two_fifths.pdf`), pinned pure-integer witness file (`cert/c6_v4_rows.json.gz`), standalone Python 3.9+ exact verifier (`verify.py`), independent high-precision + negative-control test suite (`tests/test_controls.py`), and a full Lean `4.36.0` formalization (`lean/`, with all mathematical arguments proved in Lean's kernel and `native_decide` strictly isolated to the 64 pure-integer band checks) certifying
 
 $$C_6 \ge \frac{3556098190011}{8890000000000} > 0.4000110449 > \frac{2}{5}.$$
 
