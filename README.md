@@ -2,7 +2,7 @@
 
 For every finite union-closed family $\mathcal{F}$ with nonempty union, some element lies in at least a $C_6$ fraction of the sets in $\mathcal{F}$ (`teorth/optimizationproblems`, constant `6a`).
 
-This repository contains the self-contained proof (`PROOF.md`), pinned pure-integer witness file (`cert/c6_v4_rows.json.gz`), standalone Python 3.9+ exact verifier (`verify.py`), and independent high-precision + negative-control test suite (`tests/test_controls.py`) certifying
+This repository contains the self-contained proof (`PROOF.md`), pinned pure-integer witness file (`cert/c6_v4_rows.json.gz`), standalone Python 3.9+ exact verifier (`verify.py`), independent high-precision + negative-control test suite (`tests/test_controls.py`), and a full Lean `4.36.0` formalization (`lean/`, with all mathematical arguments proved in Lean's kernel and `native_decide` strictly isolated to the 64 pure-integer band checks) certifying
 
 $$C_6 \ge \frac{3556098190011}{8890000000000} > 0.4000110449 > \frac{2}{5}.$$
 
@@ -30,7 +30,21 @@ Even though the arms of $P$ are correlated, $H(U) + H(V) \ge \sum_i (2h_{2,i} + 
 
 Product amplification with an empty-set coin upgrades the frequency threshold $1 - s = 0.400011$ to $(1-s)(1+b+\delta)/(1+b) = 3556098190011/8890000000000$ (`PROOF.md`, §1). Section 11 also certifies exact method-specific obstructions for these weights (`0.40001230` averaged transfer, `0.400039` iid one-bit, `0.40229` local two-table relaxation) and a global masking counterexample to prescribed-order positive causal pairs at $2/5$.
 
-Search, implementation, proof drafting, and internal double-blind cross-family verification were carried out with AI assistance (OpenAI Codex, Anthropic Claude, Google Antigravity) under the direction and review of Jing Qian (`Civitasmass`). Pending independent public replay or Lean formalization, the bound carries an asterisk (`*`).
+Search, implementation, proof drafting, Lean 4 formalization, and internal double-blind cross-family verification were carried out with AI assistance (OpenAI Codex, Anthropic Claude, Google Antigravity) under the direction and review of Jing Qian (`Civitasmass`). A companion pure-kernel (zero `native_decide`) Lean 4 formalization of $C_6 \ge 39/100$ is available in [Civitasmass/union-closed-39-100](https://github.com/Civitasmass/union-closed-39-100).
+
+## Lean 4 Formalization (`lean/`)
+
+The [`lean/`](lean/) subdirectory provides a complete Lean `4.36.0` + Mathlib `v4.36.0` formalization of both `union_closed_two_fifths_exact` ($C_6 \ge 3556098190011/8890000000000$) and `union_closed_two_fifths` ($C_6 \ge 2/5$), stated directly using only standard Mathlib types (`Finset`, `ℝ`, `Finset.card`, `Finset.filter`).
+
+- **Pure-kernel mathematics**: all mathematical theorems — entropy, two-stage posterior resampling, low-entropy cutoff, barycentric refinement, secondary-stage certification, history-transfer lifting, two-exponent duality, directed integer logarithm soundness, band checker soundness, and tensor-power amplification — are proved in Lean's kernel with zero `sorry` (outside `lean/Challenge.lean`), zero `Float`, zero `@[extern]`/`@[implemented_by]`, zero `partial`/`unsafe`, and zero `set_option`.
+- **Isolated `native_decide`**: execution of the 64 integer band checks (3,412,087 vertex pairs) uses `native_decide` exclusively in `lean/C6V4/CertGroup0.lean`–`CertGroup11.lean`, running the pure-`Init` precompiled integer checker `lean/C6V4Exec.lean`.
+- **Reproduce**:
+  ```bash
+  cd lean
+  lake exe cache get
+  ./verify.sh
+  ```
+  See [`lean/README.md`](lean/README.md) for layout and exact axiom checks.
 
 ## Verification
 
