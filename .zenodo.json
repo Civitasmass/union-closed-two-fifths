@@ -1,0 +1,22 @@
+{
+  "title": "A Lower Bound Exceeding 2/5 for Frankl's Union-Closed Sets Conjecture via Two-Stage Posterior Resampling (Proof, Exact Certificate, and Lean 4 Formalization)",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Qian, Jing",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0009-2961-3648"
+    }
+  ],
+  "description": "Self-contained proof (PROOF.md and AMS LaTeX preprint paper/union_closed_two_fifths.pdf), pinned pure-integer 64-band certificate (cert/c6_v4_rows.json.gz, 3,412,087 vertex pairs), standalone Python 3.9+ exact-arithmetic verifier (verify.py), independent test controls (tests/test_controls.py), and Lean 4.36.0 + Mathlib v4.36.0 formalization (lean/) proving C_6 >= 3556098190011/8890000000000 > 0.4000110449 > 2/5 for Frankl's union-closed sets conjecture. Preprint submitted to Hexagon (hexagon:2612.02008). Companion strictly pure-kernel (zero native_decide) Lean 4 formalization of C_6 >= 39/100 at https://github.com/Civitasmass/union-closed-39-100.",
+  "keywords": [
+    "union-closed sets conjecture",
+    "Frankl's conjecture",
+    "combinatorics",
+    "entropy method",
+    "posterior resampling",
+    "computer-assisted proof",
+    "Lean 4"
+  ]
+}
